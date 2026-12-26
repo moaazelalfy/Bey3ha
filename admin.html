@@ -1,0 +1,539 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#101d1b">
+<title>لوحة التحكم | Bey3ha</title>
+<link rel="stylesheet" href="style.css">
+<script src="supabase.js"></script>
+<style>
+  .admin-header-actions { display: flex; gap: 10px; align-items: center; }
+  .badge { background: rgba(24,165,138,.15); color: var(--primary); border: 1px solid rgba(24,165,138,.35);
+           padding: 6px 12px; border-radius: 999px; font-size: 13px; font-weight: 800; }
+
+  .admin-wrap { padding: 40px 0 70px; }
+  .admin-card { background: var(--surface); border: 1px solid var(--border); border-radius: 22px; padding: 26px; }
+
+  .login-box { max-width: 420px; margin: 60px auto; }
+  .login-box h1 { font-size: 24px; margin-bottom: 18px; }
+  .login-box label { display: block; font-size: 13px; color: var(--muted); margin: 12px 0 6px; font-weight: 700; }
+  .login-box input { width: 100%; background: var(--surface2); border: 1px solid var(--border);
+                     color: var(--text); padding: 13px 14px; border-radius: 12px; font-family: inherit; font-size: 15px; }
+  .login-box input:focus { outline: none; border-color: var(--primary); }
+  .login-box button { width: 100%; margin-top: 18px; }
+
+  .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 24px; }
+  .stat { background: linear-gradient(160deg, var(--surface), var(--surface2)); border: 1px solid var(--border);
+          border-radius: 18px; padding: 20px; }
+  .stat span { display: block; color: var(--muted); font-size: 13px; font-weight: 700; margin-bottom: 8px; }
+  .stat strong { font-size: 30px; font-weight: 900; color: var(--primary); }
+
+  .toolbar { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 18px; }
+  .toolbar input, .toolbar select { background: var(--surface2); border: 1px solid var(--border); color: var(--text);
+      padding: 12px 14px; border-radius: 12px; font-family: inherit; font-size: 14px; }
+  .toolbar input { flex: 1; min-width: 200px; }
+
+  .table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 16px; }
+  table { width: 100%; border-collapse: collapse; min-width: 720px; }
+  th, td { padding: 14px 12px; text-align: right; font-size: 14px; border-bottom: 1px solid var(--border); }
+  th { background: var(--surface2); color: var(--muted); font-size: 12px; font-weight: 800; white-space: nowrap; }
+  tbody tr:last-child td { border-bottom: none; }
+  tbody tr:hover { background: var(--surface2); }
+  .price { color: var(--primary); font-weight: 800; white-space: nowrap; }
+  .del-btn { background: rgba(230,93,93,.14); color: var(--danger); border: 1px solid rgba(230,93,93,.35);
+             padding: 7px 12px; border-radius: 10px; font-family: inherit; font-weight: 700; cursor: pointer; font-size: 13px; }
+  .del-btn:hover { background: rgba(230,93,93,.25); }
+  .empty { text-align: center; color: var(--muted); padding: 40px 10px; }
+  .muted-note { color: var(--muted); font-size: 13px; margin-top: 14px; line-height: 1.8; }
+
+  /* تبويبات: الإعلانات / المستخدمون */
+  .tabs { display: inline-flex; gap: 6px; background: var(--surface2); border: 1px solid var(--border);
+          border-radius: 999px; padding: 5px; margin-bottom: 20px; max-width: 100%; }
+  .tab { background: transparent; color: var(--muted); border: none; border-radius: 999px;
+         padding: 9px 18px; font-family: inherit; font-size: 14px; font-weight: 800; cursor: pointer;
+         display: inline-flex; align-items: center; gap: 8px; white-space: nowrap;
+         transition: background .2s, color .2s; }
+  .tab:hover { color: var(--text); }
+  .tab.active { background: var(--primary); color: #fff; }
+  .tab-count { background: rgba(255,255,255,.14); border-radius: 999px; padding: 0 9px;
+               font-size: 12px; font-weight: 800; line-height: 1.9; }
+  .tab.active .tab-count { background: rgba(0,0,0,.22); }
+
+  /* رأس قسم المستخدمين */
+  .users-head { display: flex; align-items: center; justify-content: space-between; gap: 16px;
+                flex-wrap: wrap; margin-bottom: 20px; }
+  .users-total-label { display: block; color: var(--muted); font-size: 13px; font-weight: 700; }
+  .users-total { display: block; font-size: 44px; font-weight: 900; color: var(--primary); line-height: 1.25; }
+  .users-summary { color: var(--muted); font-size: 14px; font-weight: 800; background: var(--surface2);
+                   border: 1px solid var(--border); border-radius: 999px; padding: 8px 16px; }
+
+  /* علامة "نشر إعلانات" وعدد الإعلانات */
+  .pill { display: inline-block; padding: 4px 11px; border-radius: 999px; font-size: 12px;
+          font-weight: 800; white-space: nowrap; }
+  .pill-yes { background: rgba(24,165,138,.15); color: var(--primary); border: 1px solid rgba(24,165,138,.35); }
+  .pill-no { background: transparent; color: var(--muted); border: 1px solid var(--border); }
+  .ads-count { font-weight: 800; }
+  .ads-count.zero { color: var(--muted); font-weight: 700; }
+  .poster { color: var(--text); }
+  .email { direction: ltr; unicode-bidi: isolate; color: var(--muted); font-size: 13px;
+           word-break: break-all; }
+
+  @media (max-width: 900px) { .stats { grid-template-columns: repeat(2, 1fr); } }
+  @media (max-width: 600px) {
+    .admin-wrap { padding: 22px 0 50px; }
+    .admin-card { padding: 18px; border-radius: 18px; }
+    .stat strong { font-size: 24px; }
+    .login-box { margin: 26px auto; }
+
+    .tabs { display: flex; width: 100%; margin-bottom: 16px; }
+    .tab { flex: 1; justify-content: center; padding: 9px 10px; font-size: 13px; gap: 6px; }
+    .users-total { font-size: 34px; }
+    .users-summary { font-size: 13px; padding: 7px 14px; }
+    .users-head { margin-bottom: 16px; }
+
+    .table-wrap { border: none; overflow: visible; }
+    table { min-width: 0; display: block; }
+    thead { display: none; }
+    tbody { display: block; }
+    tbody tr {
+      display: block;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px 14px;
+      margin-bottom: 10px;
+    }
+    tbody tr:hover { background: var(--surface2); }
+    tbody td {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      border: none;
+      padding: 6px 0;
+      font-size: 14px;
+    }
+    tbody td::before {
+      content: attr(data-label);
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 800;
+      flex-shrink: 0;
+    }
+    tbody td.empty { display: block; text-align: center; }
+    tbody td.empty::before { content: none; }
+  }
+</style>
+</head>
+<body>
+
+<header class="header">
+  <div class="container header-content">
+    <a href="index.html" class="logo">
+      <span class="logo-img logo-img-dark" role="img" aria-label="بيعها Bey3ha"></span>
+      <span class="logo-img logo-img-light" role="img" aria-label="بيعها Bey3ha"></span>
+    </a>
+    <span class="badge">لوحة التحكم</span>
+    <div class="admin-header-actions">
+      <a href="index.html" class="nav-btn">الموقع</a>
+      <button id="logoutBtn" class="nav-btn" style="display:none">خروج</button>
+    </div>
+  </div>
+</header>
+
+<main class="admin-wrap">
+  <div class="container">
+
+    <section id="loginView" class="admin-card login-box">
+      <h1>تسجيل الدخول</h1>
+      <form id="loginForm">
+        <label for="email">البريد الإلكتروني</label>
+        <input id="email" type="email" autocomplete="username" required>
+        <label for="password">كلمة السر</label>
+        <input id="password" type="password" autocomplete="current-password" required>
+        <button type="submit" class="primary-btn">دخول</button>
+        <p id="loginMsg" class="form-message"></p>
+      </form>
+    </section>
+
+    <section id="dashView" style="display:none">
+      <div class="stats">
+        <div class="stat"><span>إجمالي الإعلانات</span><strong id="statAds">0</strong></div>
+        <div class="stat"><span>المستخدمون</span><strong id="statUsers">0</strong></div>
+        <div class="stat"><span>آخر ٧ أيام</span><strong id="statWeek">0</strong></div>
+        <div class="stat"><span>الأقسام المستخدمة</span><strong id="statCats">0</strong></div>
+      </div>
+
+      <div class="tabs" role="tablist" aria-label="أقسام لوحة التحكم">
+        <button id="tabAds" class="tab active" type="button" role="tab" aria-selected="true" aria-controls="adsCard">
+          الإعلانات <span class="tab-count" id="tabAdsCount">0</span>
+        </button>
+        <button id="tabUsers" class="tab" type="button" role="tab" aria-selected="false" aria-controls="usersCard">
+          المستخدمون <span class="tab-count" id="tabUsersCount">0</span>
+        </button>
+      </div>
+
+      <div class="admin-card" id="adsCard">
+        <div class="toolbar">
+          <input id="searchInput" type="search" placeholder="ابحث بالعنوان أو المدينة">
+          <select id="categorySelect"><option value="">كل الأقسام</option></select>
+          <button id="refreshBtn" class="secondary-btn">تحديث</button>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>الإعلان</th>
+                <th>الناشر</th>
+                <th>القسم</th>
+                <th>السعر</th>
+                <th>المدينة</th>
+                <th>الحالة</th>
+                <th>التاريخ</th>
+                <th>حذف</th>
+              </tr>
+            </thead>
+            <tbody id="adsBody"></tbody>
+          </table>
+        </div>
+
+        <p class="muted-note">
+          الحذف بيشتغل على إعلاناتك انت بس، إلا لو ضفت صلاحية الأدمن في Supabase (شوف ملف supabase-setup.sql).
+        </p>
+      </div>
+
+      <div class="admin-card" id="usersCard" hidden>
+        <div class="users-head">
+          <div>
+            <span class="users-total-label">إجمالي المستخدمين المسجلين</span>
+            <strong class="users-total" id="usersTotal">0</strong>
+          </div>
+          <p class="users-summary" id="usersSummary">0 مسجل · 0 منهم ناشروا إعلانات</p>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>الاسم</th>
+                <th>الإيميل</th>
+                <th>تاريخ التسجيل</th>
+                <th>عدد الإعلانات</th>
+                <th>نشر إعلانات</th>
+              </tr>
+            </thead>
+            <tbody id="usersBody"></tbody>
+          </table>
+        </div>
+
+        <p class="muted-note">
+          الإيميلات بتتقرا من جدول profile_emails المقفول على الأدمن (RLS). لو الجدول لسه مش متعمل، العمود بيظهر "—" والصفحة بتشتغل عادي.
+        </p>
+      </div>
+    </section>
+
+  </div>
+</main>
+
+<script>
+const SUPABASE_URL = "https://lxanuhrhymnqcfobhhxb.supabase.co";
+const SUPABASE_KEY = "sb_publishable_YLkL5r7cSPCWHy20B-UXcw_yh9hceSZ";
+
+let client = null;
+let allAds = [];
+let allProfiles = [];
+let profileMap = new Map();
+let emailMap = new Map();
+let adsError = "";
+let profilesError = "";
+
+const $ = (id) => document.getElementById(id);
+
+function money(n) {
+  if (n === null || n === undefined || n === "") return "-";
+  const num = Number(n);
+  if (isNaN(num)) return "-";
+  return num.toLocaleString("ar-EG") + " ج.م";
+}
+
+function dateText(iso) {
+  if (!iso) return "-";
+  const d = new Date(iso);
+  return d.toLocaleDateString("ar-EG", { day: "numeric", month: "short", year: "numeric" });
+}
+
+function displayName(profile) {
+  const n = profile && profile.full_name ? String(profile.full_name).trim() : "";
+  return n || "بدون اسم";
+}
+
+function posterName(userId) {
+  if (!userId) return "غير معروف";
+  const p = profileMap.get(userId);
+  return p ? displayName(p) : "غير معروف";
+}
+
+function esc(v) {
+  return String(v === null || v === undefined ? "" : v).replace(/[&<>"']/g, (c) => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#039;"
+  })[c]);
+}
+
+function showLogin() {
+  $("loginView").style.display = "block";
+  $("dashView").style.display = "none";
+  $("logoutBtn").style.display = "none";
+}
+
+function showDash() {
+  $("loginView").style.display = "none";
+  $("dashView").style.display = "block";
+  $("logoutBtn").style.display = "inline-block";
+}
+
+async function loadStats() {
+  const { count: adsCount } = await client.from("ads").select("*", { count: "exact", head: true });
+  const { count: usersCount } = await client.from("profiles").select("*", { count: "exact", head: true });
+
+  const weekAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
+  const { count: weekCount } = await client
+    .from("ads").select("*", { count: "exact", head: true })
+    .gte("created_at", weekAgo);
+
+  const cats = new Set(allAds.map((a) => a.category).filter(Boolean));
+
+  $("statAds").textContent = adsCount ?? allAds.length;
+  $("statUsers").textContent = usersCount ?? allProfiles.length;
+  $("statWeek").textContent = weekCount ?? 0;
+  $("statCats").textContent = cats.size;
+}
+
+function fillCategories() {
+  const select = $("categorySelect");
+  const cats = [...new Set(allAds.map((a) => a.category).filter(Boolean))];
+  select.innerHTML = '<option value="">كل الأقسام</option>' +
+    cats.map((c) => '<option>' + esc(c) + '</option>').join("");
+}
+
+function render() {
+  const q = $("searchInput").value.trim().toLowerCase();
+  const cat = $("categorySelect").value;
+
+  const rows = allAds.filter((ad) => {
+    const okCat = !cat || ad.category === cat;
+    const text = (ad.title || "") + " " + (ad.city || "");
+    return okCat && (!q || text.toLowerCase().includes(q));
+  });
+
+  const body = $("adsBody");
+
+  if (adsError) {
+    body.innerHTML = '<tr><td colspan="8" class="empty">تعذر تحميل الإعلانات: ' + esc(adsError) + '</td></tr>';
+    return;
+  }
+
+  if (!rows.length) {
+    body.innerHTML = '<tr><td colspan="8" class="empty">مفيش إعلانات مطابقة</td></tr>';
+    return;
+  }
+
+  body.innerHTML = rows.map((ad) => `
+    <tr>
+      <td data-label="الإعلان">${esc(ad.title)}</td>
+      <td data-label="الناشر" class="poster">${esc(posterName(ad.user_id))}</td>
+      <td data-label="القسم">${esc(ad.category || "-")}</td>
+      <td data-label="السعر" class="price">${money(ad.price)}</td>
+      <td data-label="المدينة">${esc(ad.city || "-")}</td>
+      <td data-label="الحالة">${esc(ad.condition || "-")}</td>
+      <td data-label="التاريخ">${dateText(ad.created_at)}</td>
+      <td data-label="حذف"><button class="del-btn" data-id="${esc(ad.id)}">حذف</button></td>
+    </tr>
+  `).join("");
+}
+
+async function loadAds() {
+  const { data, error } = await client
+    .from("ads")
+    .select("*")
+    .order("created_at", { ascending: false });
+
+  if (error) {
+    adsError = error.message;
+    allAds = [];
+    return;
+  }
+
+  adsError = "";
+  allAds = data || [];
+}
+
+async function loadProfiles() {
+  const { data, error } = await client
+    .from("profiles")
+    .select("id, full_name, created_at")
+    .order("created_at", { ascending: false });
+
+  if (error) {
+    profilesError = error.message;
+    allProfiles = [];
+    profileMap = new Map();
+    return;
+  }
+
+  profilesError = "";
+  allProfiles = (data || []).slice().sort((a, b) =>
+    (Date.parse(b.created_at) || 0) - (Date.parse(a.created_at) || 0)
+  );
+  profileMap = new Map(allProfiles.map((p) => [p.id, p]));
+}
+
+async function loadEmails() {
+  const { data, error } = await client
+    .from("profile_emails")
+    .select("user_id, email");
+
+  if (error) {
+    // الجدول لسه مش متعمل، أو RLS مش سامح للقراءة: منكسرش الصفحة
+    emailMap = new Map();
+    return;
+  }
+
+  emailMap = new Map((data || []).map((r) => [r.user_id, r.email]));
+}
+
+function emailOf(userId) {
+  const e = emailMap.get(userId);
+  return e ? String(e) : "—";
+}
+
+function renderUsers() {
+  const body = $("usersBody");
+  const total = allProfiles.length;
+
+  const counts = new Map();
+  allAds.forEach((ad) => {
+    if (!ad.user_id) return;
+    counts.set(ad.user_id, (counts.get(ad.user_id) || 0) + 1);
+  });
+  const posters = allProfiles.filter((p) => (counts.get(p.id) || 0) > 0).length;
+
+  $("usersTotal").textContent = total.toLocaleString("ar-EG");
+  $("usersSummary").textContent =
+    total.toLocaleString("ar-EG") + " مسجل · " + posters.toLocaleString("ar-EG") + " منهم ناشروا إعلانات";
+  $("tabUsersCount").textContent = total.toLocaleString("ar-EG");
+  $("tabAdsCount").textContent = allAds.length.toLocaleString("ar-EG");
+
+  if (profilesError) {
+    body.innerHTML = '<tr><td colspan="5" class="empty">تعذر تحميل المستخدمين: ' + esc(profilesError) + '</td></tr>';
+    return;
+  }
+
+  if (!total) {
+    body.innerHTML = '<tr><td colspan="5" class="empty">مفيش مستخدمين مسجلين لسه</td></tr>';
+    return;
+  }
+
+  body.innerHTML = allProfiles.map((p) => {
+    const n = counts.get(p.id) || 0;
+    const mark = n
+      ? '<span class="pill pill-yes">نشر إعلانات</span>'
+      : '<span class="pill pill-no">لسه مفيش</span>';
+    return `
+    <tr>
+      <td data-label="الاسم">${esc(displayName(p))}</td>
+      <td data-label="الإيميل"><span class="email">${esc(emailOf(p.id))}</span></td>
+      <td data-label="تاريخ التسجيل">${dateText(p.created_at)}</td>
+      <td data-label="عدد الإعلانات"><span class="ads-count${n ? "" : " zero"}">${n.toLocaleString("ar-EG")}</span></td>
+      <td data-label="نشر إعلانات">${mark}</td>
+    </tr>
+  `;
+  }).join("");
+}
+
+function showTab(name) {
+  const isUsers = name === "users";
+  $("tabAds").classList.toggle("active", !isUsers);
+  $("tabUsers").classList.toggle("active", isUsers);
+  $("tabAds").setAttribute("aria-selected", String(!isUsers));
+  $("tabUsers").setAttribute("aria-selected", String(isUsers));
+  $("adsCard").hidden = isUsers;
+  $("usersCard").hidden = !isUsers;
+}
+
+async function loadData() {
+  await Promise.all([loadAds(), loadProfiles(), loadEmails()]);
+  fillCategories();
+  render();
+  renderUsers();
+  await loadStats();
+}
+
+async function init() {
+  if (!window.supabase) {
+    $("loginMsg").textContent = "مكتبة Supabase مش محمّلة، اتأكد من الإنترنت.";
+    return;
+  }
+
+  client = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+  const { data } = await client.auth.getSession();
+  if (data && data.session) {
+    showDash();
+    await loadData();
+  } else {
+    showLogin();
+  }
+}
+
+$("loginForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  $("loginMsg").textContent = "جاري الدخول...";
+
+  const { error } = await client.auth.signInWithPassword({
+    email: $("email").value.trim(),
+    password: $("password").value
+  });
+
+  if (error) {
+    $("loginMsg").textContent = "بيانات الدخول غلط: " + error.message;
+    return;
+  }
+
+  $("loginMsg").textContent = "";
+  showDash();
+  await loadData();
+});
+
+$("logoutBtn").addEventListener("click", async () => {
+  await client.auth.signOut();
+  showLogin();
+});
+
+$("searchInput").addEventListener("input", render);
+$("categorySelect").addEventListener("change", render);
+$("refreshBtn").addEventListener("click", loadData);
+$("tabAds").addEventListener("click", () => showTab("ads"));
+$("tabUsers").addEventListener("click", () => showTab("users"));
+
+$("adsBody").addEventListener("click", async (e) => {
+  const btn = e.target.closest(".del-btn");
+  if (!btn) return;
+  if (!confirm("متأكد إنك عايز تحذف الإعلان ده؟")) return;
+
+  const id = btn.getAttribute("data-id");
+  const { error } = await client.from("ads").delete().eq("id", id);
+
+  if (error) {
+    alert("مقدرتش أحذف: " + error.message);
+    return;
+  }
+
+  await loadData();
+});
+
+init();
+</script>
+</body>
+</html>
